@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "build": "wrangler deploy --dry-run --outdir dist",
-    "test": "node --import ./test/register.mjs test/smoke.mjs"
+    "start": "node --import ./node/register.mjs server.js",
+    "dev": "node --import ./node/register.mjs server.js",
+    "test": "node --import ./node/register.mjs test/smoke.mjs",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
