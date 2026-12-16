@@ -5,75 +5,98 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>India Open Data – ask a question</title>
 <meta name="description" content="Ask questions about Indian government open data (data.gov.in). Download as CSV, Excel or PDF, or get API code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --bg:#f7f8fa; --card:#fff; --accent:#0b6e4f; --accent-ink:#fff; --warn:#8a5a00; --warn-bg:#fff6e0; }
+  :root { --bg:#000; --fg:#33ff66; --dim:#1fa045; --faint:#0f5a26; --hi:#b6ffc8; --amber:#ffb000; --line:#145c2a; --panel:#020a04; }
   * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  form.ask { display:flex; gap:8px; }
-  form.ask input { flex:1; padding:12px 14px; font-size:1rem; border:1px solid var(--line); border-radius:10px; background:#fff; min-width:0; }
-  button, .btn { font:inherit; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; }
-  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
-  button:disabled { opacity:.6; cursor:wait; }
-  .examples { margin:10px 0 0; display:flex; flex-wrap:wrap; gap:6px; }
-  .examples button { font-size:.85rem; padding:5px 10px; border-radius:999px; color:var(--muted); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
-  .answer { font-size:1.05rem; white-space:pre-wrap; }
-  .meta { color:var(--muted); font-size:.85rem; }
-  .badge { display:inline-block; font-size:.75rem; padding:2px 8px; border-radius:999px; background:#e7f4ee; color:var(--accent); margin-right:6px; }
-  .badge.no { background:var(--warn-bg); color:var(--warn); }
-  .ds h3 { margin:0 0 4px; font-size:1.02rem; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .row .btn, .row button { font-size:.9rem; padding:7px 12px; }
-  .tablewrap { overflow:auto; max-height:420px; border:1px solid var(--line); border-radius:8px; margin-top:10px; }
-  table { border-collapse:collapse; font-size:.85rem; width:max-content; min-width:100%; }
-  th, td { padding:6px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
-  th { position:sticky; top:0; background:#f0f2f4; }
-  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin-top:10px; }
-  .tabs button { font-size:.85rem; padding:5px 10px; }
-  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
-  pre { background:#0f1419; color:#e6e6e6; padding:12px; border-radius:8px; overflow:auto; font-size:.8rem; margin:8px 0 0; }
-  .note { background:var(--warn-bg); color:var(--warn); padding:8px 12px; border-radius:8px; font-size:.9rem; margin-top:10px; }
-  .filters { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .filters label { font-size:.8rem; color:var(--muted); display:flex; flex-direction:column; }
-  .filters input { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.9rem; width:150px; }
-  .spinner { display:inline-block; width:14px; height:14px; border:2px solid #ccc; border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:-2px; margin-right:6px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  footer { margin-top:40px; color:var(--muted); font-size:.85rem; }
-  code { background:#eef0f2; padding:1px 5px; border-radius:4px; font-size:.85em; word-break:break-all; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; text-shadow:0 0 4px rgba(51,255,102,.45); overflow:hidden; }
+  /* CRT scanlines + vignette */
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:10; background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.28) 3px); }
+  body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:11; background:radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,0,.6) 100%); }
+  a { color:var(--hi); }
+  .app { height:100vh; height:100dvh; display:flex; flex-direction:column; max-width:1000px; margin:0 auto; padding:14px 16px 10px; }
+  header { flex:none; }
+  h1 { font-family:"VT323", monospace; font-weight:400; font-size:2.6rem; line-height:1; margin:0; letter-spacing:1px; color:var(--hi); }
+  h1 .tag { font-size:1.1rem; color:var(--dim); margin-left:8px; }
+  .sub { color:var(--dim); margin:4px 0 12px; font-size:.85rem; }
+  form.ask { display:flex; align-items:center; gap:8px; border:1px solid var(--line); padding:8px 10px; background:var(--panel); }
+  form.ask .prompt { color:var(--hi); font-family:"VT323", monospace; font-size:1.5rem; line-height:1; }
+  form.ask input { flex:1; min-width:0; background:transparent; border:0; outline:0; color:var(--hi); font:inherit; font-size:1rem; caret-color:var(--fg); text-shadow:inherit; }
+  form.ask input::placeholder { color:var(--dim); opacity:1; }
+  button, .btn { font:inherit; font-size:.85rem; padding:4px 8px; background:transparent; color:var(--fg); border:1px solid var(--line); cursor:pointer; text-decoration:none; display:inline-block; text-shadow:inherit; }
+  button:hover, .btn:hover { background:var(--fg); color:#000; text-shadow:none; }
+  button:disabled { opacity:.5; cursor:wait; }
+  button.primary { border-color:var(--fg); color:var(--hi); }
+  .hint { color:var(--faint); font-size:.75rem; margin-top:4px; }
+  #screen { flex:1; min-height:0; overflow:auto; margin-top:10px; border:1px solid var(--line); padding:4px 12px 16px; background:var(--panel); scrollbar-color:var(--dim) #000; }
+  #screen::-webkit-scrollbar { width:10px; height:10px; } #screen::-webkit-scrollbar-thumb { background:var(--faint); } #screen::-webkit-scrollbar-track { background:#000; }
+  .boot { color:var(--dim); white-space:pre-wrap; font-size:.85rem; }
+  .card { border-top:1px dashed var(--line); padding:12px 0; }
+  .card:first-child { border-top:0; }
+  .label { color:var(--amber); text-shadow:0 0 4px rgba(255,176,0,.5); }
+  .answer { white-space:pre-wrap; color:var(--hi); margin:6px 0 0; }
+  .meta { color:var(--dim); font-size:.8rem; }
+  .badge { font-size:.75rem; margin-right:8px; color:#000; background:var(--fg); padding:0 5px; text-shadow:none; }
+  .badge.no { background:var(--amber); }
+  .ds h3, #viewer h3 { margin:0 0 2px; font-size:1rem; color:var(--hi); font-weight:600; }
+  h2 { font-family:"VT323", monospace; font-weight:400; font-size:1.5rem; margin:16px 0 0; color:var(--hi); }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .tablewrap { overflow:auto; max-height:360px; border:1px solid var(--line); margin-top:8px; }
+  table { border-collapse:collapse; font-size:.8rem; width:max-content; min-width:100%; }
+  th, td { padding:3px 10px; border-bottom:1px dotted var(--faint); text-align:left; white-space:nowrap; }
+  th { position:sticky; top:0; background:#031a0a; color:var(--hi); }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+  .tabs button.on { background:var(--fg); color:#000; text-shadow:none; }
+  pre { background:#000; color:var(--hi); border:1px solid var(--line); padding:10px; overflow:auto; font:inherit; font-size:.78rem; margin:6px 0 0; }
+  .note { color:var(--amber); border:1px solid #5a3e00; padding:6px 10px; font-size:.82rem; margin-top:8px; text-shadow:0 0 4px rgba(255,176,0,.4); }
+  .note::before { content:"! "; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; align-items:flex-end; }
+  .filters label { font-size:.75rem; color:var(--dim); display:flex; flex-direction:column; }
+  .filters input { background:#000; color:var(--hi); border:1px solid var(--line); padding:3px 6px; font:inherit; font-size:.85rem; width:140px; }
+  .spinner::after { content:"|"; display:inline-block; animation:spin .6s steps(4) infinite; margin-right:6px; }
+  @keyframes spin { 0%{content:"|"} 25%{content:"/"} 50%{content:"-"} 75%{content:"\\"} }
+  .cursor { display:inline-block; width:.6em; background:var(--fg); animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  footer { flex:none; color:var(--dim); font-size:.72rem; margin-top:8px; line-height:1.45; }
+  footer p { margin:2px 0; }
+  footer b { color:var(--fg); font-weight:600; }
+  code { color:var(--hi); word-break:break-all; }
   .hidden { display:none; }
-  @media (max-width: 560px) { form.ask { flex-direction:column; } }
+  @media (max-width: 600px) { h1 { font-size:2rem; } .sub { display:none; } footer { font-size:.65rem; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>India Open Data</h1>
-  <p class="sub">Ask a question about Indian government data. Answers come live from <a href="https://www.data.gov.in" target="_blank" rel="noopener">data.gov.in</a>. Download what you find as CSV, Excel or PDF, or get code to use the API.</p>
+<div class="app">
+  <header>
+    <h1>INDIA_OPEN_DATA<span class="tag">v1.0 // data.gov.in</span></h1>
+    <p class="sub">Ask about Indian government data. Live from <a href="https://www.data.gov.in" target="_blank" rel="noopener">data.gov.in</a>. Download CSV / Excel / PDF, or grab API code.</p>
+    <form class="ask" id="askForm">
+      <span class="prompt">&gt;</span>
+      <input id="q" name="q" autocomplete="off" aria-label="Your question" placeholder="">
+      <button class="primary" id="askBtn" type="submit">[ RUN ]</button>
+    </form>
+    <div class="hint">Type a question, or press Enter / RUN on an empty prompt to try the example shown.</div>
+  </header>
 
-  <form class="ask" id="askForm">
-    <input id="q" name="q" placeholder="e.g. How much rain fell in Kerala districts in 2024?" autocomplete="off" required>
-    <button class="primary" id="askBtn" type="submit">Ask</button>
-  </form>
-  <div class="examples" id="examples">
-    <button type="button">Daily rainfall in Kerala districts 2024</button>
-    <button type="button">Wheat production by state</button>
-    <button type="button">Air quality index in Delhi</button>
-    <button type="button">Mandi prices of onion today</button>
-    <button type="button">Number of schools by district</button>
+  <div id="screen">
+    <div id="status"></div>
+    <div id="boot" class="boot">C:\&gt; READY.
+Searching ~280,000 datasets from Indian ministries, states and cities.
+Every result shows whether it has an API (fetch + download here)
+or needs a download from data.gov.in.<span class="cursor">&nbsp;</span></div>
+    <div id="answerCard" class="card hidden"></div>
+    <div id="viewer" class="card hidden"></div>
+    <div id="results"></div>
   </div>
-
-  <div id="status"></div>
-  <div id="answerCard" class="card hidden"></div>
-  <div id="viewer" class="card hidden"></div>
-  <div id="results"></div>
 
   <footer>
     <p><b>Use it in Claude:</b> add <code>{{ORIGIN}}/mcp</code> as a custom connector (Settings → Connectors → Add custom connector).</p>
     <p><b>Privacy:</b> nothing you type is stored. Questions are sent to Google Gemini to understand them, and data is fetched live from data.gov.in. Data belongs to its publishers under the Government Open Data License – India. AI answers can be wrong, so check the data.</p>
   </footer>
-</main>
+</div>
 
 <script>
 const $ = (s, el = document) => el.querySelector(s);
@@ -93,25 +116,53 @@ async function api(path, opts) {
   return data;
 }
 
-$("#examples").addEventListener("click", (e) => {
-  if (e.target.tagName === "BUTTON") { $("#q").value = e.target.textContent; $("#askForm").requestSubmit(); }
-});
+// Example questions that type themselves in and out of the prompt.
+const EXAMPLES = [
+  "How much rain fell in Kerala districts in 2024?",
+  "Wheat production by state",
+  "Air quality index in Delhi",
+  "Wholesale price of onion",
+  "Number of schools by district in Tamil Nadu",
+  "Electric vehicle sales by state",
+  "Literacy rate by district",
+];
+const typer = { i: 0, text: "", timer: null, paused: false };
+function typeLoop() {
+  const q = $("#q");
+  const target = EXAMPLES[typer.i];
+  let pos = 0, dir = 1;
+  clearTimeout(typer.timer);
+  const step = () => {
+    if (typer.paused) { typer.timer = setTimeout(step, 300); return; }
+    pos += dir;
+    typer.text = target.slice(0, pos);
+    q.placeholder = typer.text + "\u2588";
+    if (dir === 1 && pos >= target.length) { dir = -1; typer.timer = setTimeout(step, 1800); return; }
+    if (dir === -1 && pos <= 0) { typer.i = (typer.i + 1) % EXAMPLES.length; typer.timer = setTimeout(typeLoop, 400); return; }
+    typer.timer = setTimeout(step, dir === 1 ? 55 + Math.random() * 60 : 22);
+  };
+  step();
+}
+if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) $("#q").placeholder = EXAMPLES[0];
+else typeLoop();
 
 $("#askForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const question = $("#q").value.trim();
-  if (!question) return;
+  let question = $("#q").value.trim();
+  if (!question) { question = EXAMPLES[typer.i]; $("#q").value = question; }
   $("#askBtn").disabled = true;
   $("#answerCard").classList.add("hidden");
   $("#viewer").classList.add("hidden");
   $("#results").innerHTML = "";
-  setStatus('<span class="spinner"></span>Searching data.gov.in and reading the data… (10–20 seconds)');
+  $("#boot")?.classList.add("hidden");
+  $("#screen").scrollTop = 0;
+  setStatus('<span class="spinner"></span>SEARCHING data.gov.in AND READING THE DATA... (10-20 s)');
   try {
     const r = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
     setStatus("");
     state.datasets = r.datasets || [];
     if (r.answer) {
-      $("#answerCard").innerHTML = `<div class="meta">Answer${r.ai ? " (AI summary, check the data)" : ""}</div><p class="answer">${esc(r.answer)}</p>`;
+      $("#answerCard").innerHTML = `<div class="label">&gt;&gt; ANSWER${r.ai ? " (AI summary, check the data)" : ""}</div><p class="answer">${esc(r.answer)}</p>`;
       $("#answerCard").classList.remove("hidden");
     }
     if (r.preview) showViewer(state.datasets.find((d) => d.id === r.preview.id) || { id: r.preview.id, title: r.preview.title, api_available: true }, r.preview);
@@ -125,7 +176,7 @@ $("#askForm").addEventListener("submit", async (e) => {
 
 function renderResults() {
   if (!state.datasets.length) { $("#results").innerHTML = '<div class="card">No datasets found. Try other words.</div>'; return; }
-  $("#results").innerHTML = `<h2 style="font-size:1.1rem;margin:28px 0 0">Datasets found</h2>` + state.datasets.map((d, i) => `
+  $("#results").innerHTML = `<h2>&gt;&gt; DATASETS FOUND [${state.datasets.length}]</h2>` + state.datasets.map((d, i) => `
     <div class="card ds">
       <h3>${esc(d.title)}</h3>
       <div class="meta">${esc(d.publisher || "")}${d.updated ? " · updated " + esc(d.updated) : ""}${d.frequency ? " · " + esc(d.frequency) : ""}</div>
@@ -143,7 +194,7 @@ $("#results").addEventListener("click", async (e) => {
   if (!b) return;
   const d = state.datasets[+b.dataset.i];
   showViewer(d, null, b.dataset.act === "code");
-  window.scrollTo({ top: $("#viewer").offsetTop - 10, behavior: "smooth" });
+  $("#screen").scrollTo({ top: $("#viewer").offsetTop - $("#screen").offsetTop - 4, behavior: "smooth" });
 });
 
 async function showViewer(d, preview, codeFirst) {
@@ -171,8 +222,8 @@ function renderViewer(codeFirst) {
     <div class="meta">${esc(d.publisher || preview.publisher || "")} · ${Number(preview.total_records).toLocaleString("en-IN")} rows${Object.keys(filters).length ? " matching your filters" : ""}</div>
     ${fields.length ? `<form class="filters" id="filterForm">${fields.map((f) => `<label>${esc(f.name)}${f.required ? " *" : ""}<input name="${esc(f.id)}" value="${esc(filters[f.id] || "")}" placeholder="any"></label>`).join("")}<label>&nbsp;<button type="submit">Apply filters</button></label></form>` : ""}
     <div class="row">
-      <button data-dl="csv">⬇ CSV</button><button data-dl="xlsx">⬇ Excel</button><button data-dl="pdf">⬇ PDF</button>
-      <button data-dl="code">&lt;/&gt; Use the API</button>
+      <button data-dl="csv">[ CSV ]</button><button data-dl="xlsx">[ EXCEL ]</button><button data-dl="pdf">[ PDF ]</button>
+      <button data-dl="code">[ API CODE ]</button>
       ${d.page_url ? `<a class="btn" href="${esc(d.page_url)}" target="_blank" rel="noopener">data.gov.in ↗</a>` : ""}
     </div>
     ${preview.using_sample_key ? '<div class="note">This site is using data.gov.in\'s demo key, so downloads are limited to a few rows.</div>' : ""}
