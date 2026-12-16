@@ -1,4 +1,4 @@
-name = "india-open-data"
+name = "india-open-data-mcp"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 

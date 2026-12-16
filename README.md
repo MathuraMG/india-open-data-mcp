@@ -25,10 +25,10 @@ The server uses *your* data.gov.in key for everyone. That's simplest for visitor
 ```sh
 npm install
 npx wrangler login          # opens Cloudflare in your browser; click Allow
-npx wrangler deploy         # prints your URL, e.g. https://india-open-data.<you>.workers.dev
+npx wrangler deploy         # prints your URL, e.g. https://india-open-data-mcp.<you>.workers.dev
 ```
 
-Then add the keys: Cloudflare dashboard → Workers & Pages → india-open-data → Settings → Variables and Secrets → Add → type *Secret*. (Or `npx wrangler secret put DATA_GOV_API_KEY`.)
+Then add the keys: Cloudflare dashboard → Workers & Pages → india-open-data-mcp → Settings → Variables and Secrets → Add → type *Secret*. (Or `npx wrangler secret put DATA_GOV_API_KEY`.)
 
 Check it: open `https://<your-url>/health`.
 
