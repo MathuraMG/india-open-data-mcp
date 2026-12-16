@@ -99,9 +99,23 @@ export async function getRecords(env, id, opts = {}) {
     if (v !== undefined && v !== null && v !== "") params.append(`filters[${k}]`, String(v));
   }
   for (const [k, v] of Object.entries(opts.sort || {})) params.append(`sort[${k}]`, v === "desc" ? "desc" : "asc");
-  const res = await fetch(API_BASE + encodeURIComponent(id) + "?" + params.toString(), {
-    headers: { "User-Agent": UA, Accept: "application/json" },
-  });
+  const target = API_BASE + encodeURIComponent(id) + "?" + params.toString();
+  const get = () => fetch(target, { headers: { "User-Agent": UA, Accept: "application/json" } });
+  let res = await get();
+  if (res.status === 429) {
+    await new Promise((r) => setTimeout(r, 1500));
+    res = await get();
+  }
+  if (res.status === 429) {
+    const e = new Error(
+      usingSample
+        ? "data.gov.in is limiting requests on the shared demo key. The site owner needs to add their own free data.gov.in API key."
+        : "data.gov.in is limiting requests right now. Please try again in a minute."
+    );
+    e.status = 429;
+    e.code = "RATE_LIMIT";
+    throw e;
+  }
   let data;
   try {
     data = await res.json();
@@ -187,12 +201,15 @@ export async function getAccessInfo(env, id) {
   const meta = await findDataset(id);
   let api = null;
   let apiError = null;
+  let apiLimited = false;
   if (!meta || meta.api_available) {
     try {
       const r = await getRecords(env, id, { limit: 5 });
       api = { total_records: r.total_records, fields: r.fields, filterable_fields: r.filterable_fields, sample_records: r.records };
     } catch (e) {
       apiError = e.message;
+      // A rate limit doesn't mean there's no API: trust the catalog then.
+      if (e.code === "RATE_LIMIT" && meta?.api_available) apiLimited = true;
     }
   }
   let file = null;
@@ -215,11 +232,13 @@ export async function getAccessInfo(env, id) {
     sector: meta?.sector || null,
     updated: meta?.updated || null,
     page_url: meta?.page_url || null,
-    api_available: !!api,
+    api_available: !!api || apiLimited,
     api,
     api_error: apiError || undefined,
     file,
-    how_to_get_it: api
+    how_to_get_it: apiLimited
+      ? "This dataset has an API, but data.gov.in is rate-limiting right now. Try get_records again shortly, or open page_url."
+      : api
       ? "Use the API (get_records). Full downloads in CSV/Excel/PDF are available on the website."
       : file?.openly_downloadable
         ? "No API. Download the file directly from file.url."
