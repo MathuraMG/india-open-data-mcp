@@ -3,30 +3,41 @@
 
 import { searchCatalog, getRecords } from "./core.js";
 
+// Try the configured model, then lighter/older ones if it's busy or unavailable.
+function modelList(env) {
+  const first = env.GEMINI_MODEL || "gemini-flash-latest";
+  return [...new Set([first, "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
+}
+
 async function gemini(env, prompt, json = true) {
-  const model = env.GEMINI_MODEL || "gemini-flash-latest";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2, ...(json ? { responseMimeType: "application/json" } : {}) },
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = data?.error?.message || `HTTP ${res.status}`;
-    const e = new Error(res.status === 429 ? "The AI helper is busy (free-tier limit). Try again in a minute." : "AI helper error: " + msg);
-    e.status = res.status;
-    throw e;
+  let lastErr;
+  for (const model of modelList(env)) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, ...(json ? { responseMimeType: "application/json" } : {}) },
+      }),
+    }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: { message: e.message } }) }));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.error?.message || `HTTP ${res.status}`;
+      lastErr = new Error(res.status === 429 || res.status === 503 ? "The AI helper is busy right now." : "AI helper error: " + msg);
+      lastErr.status = res.status;
+      // Busy, missing or overloaded model: try the next one. Bad key etc.: stop.
+      if ([0, 404, 429, 500, 503].includes(res.status)) continue;
+      throw lastErr;
+    }
+    const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+    if (!json) return text;
+    try {
+      return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    } catch {
+      return {};
+    }
   }
-  const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
-  if (!json) return text;
-  try {
-    return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
-  } catch {
-    return {};
-  }
+  throw lastErr || new Error("AI helper unavailable");
 }
 
 const clip = (s, n) => (s && s.length > n ? s.slice(0, n) + "…" : s);
@@ -41,14 +52,20 @@ export async function answerQuestion(env, question) {
     return { question, answer: null, ai: false, datasets: r.results };
   }
 
-  // 1) Turn the question into catalog search keywords.
-  const plan = await gemini(
+  // 1) Turn the question into catalog search keywords. If the AI is down, fall back to plain search.
+  let plan;
+  try {
+    plan = await gemini(
     env,
     `You help people find Indian government open data on data.gov.in.
 Question: ${JSON.stringify(question)}
 Return JSON: {"queries": [1 to 3 short keyword searches, most specific first, e.g. "district wise rainfall", "rice production state"], "not_data_question": true|false}
 Keyword searches should name the topic and geography/granularity words that dataset titles would use. No years unless essential.`
-  );
+    );
+  } catch (e) {
+    const r = await searchCatalog(question, { limit: 10 });
+    return { question, ai: false, answer: e.message + " Here are matching datasets from a plain search; open one to see and download the data.", datasets: r.results };
+  }
   if (plan.not_data_question) {
     return { question, ai: true, answer: "I can only help find Indian government open data. Try asking about a topic, place or year.", datasets: [] };
   }
@@ -85,7 +102,7 @@ ${JSON.stringify(
 ).slice(0, 14000)}
 Pick the dataset that best answers the question. Prefer ones with api=true and a "sample". If it has filterable fields, choose exact filter values that match the question (use the value spelling seen in the sample, e.g. "Kerala").
 Return JSON: {"ranked_ids": [ids most relevant first, up to 8], "best_id": "id or null", "filters": {"FieldId": "value"}, "why": "one short sentence"}`
-  );
+  ).catch(() => ({ best_id: apiOnes[0]?.id || null, filters: {} }));
 
   const ranked = Array.isArray(choice.ranked_ids) ? choice.ranked_ids.filter((id) => seen.has(id)) : [];
   const ordered = [...ranked.map((id) => seen.get(id)), ...candidates.filter((d) => !ranked.includes(d.id))];

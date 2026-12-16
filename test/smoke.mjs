@@ -88,3 +88,30 @@ const plain = await (await worker.fetch(new Request("https://x.dev/api/ask", { m
 assert.equal(plain.ai, false);
 assert.equal(plain.datasets.length, 2);
 console.log("All smoke tests passed");
+
+// Gemini overloaded on first model → falls back to next model
+{
+  const realFetch = globalThis.fetch;
+  let busy = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (url.includes("gemini-flash-latest:generateContent")) { busy++; return Response.json({ error: { message: "high demand" } }, { status: 503 }); }
+    return realFetch(input, init);
+  };
+  const r = await (await req("/api/ask", { method: "POST", body: JSON.stringify({ question: "rain in kerala 2024" }) })).json();
+  assert.ok(busy >= 1);
+  assert.equal(r.best_id, RAIN);
+  // All models down → plain search, no error
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (url.includes("generativelanguage")) return Response.json({ error: { message: "high demand" } }, { status: 503 });
+    return realFetch(input, init);
+  };
+  const r2 = await req("/api/ask", { method: "POST", body: JSON.stringify({ question: "rainfall" }) });
+  assert.equal(r2.status, 200);
+  const j2 = await r2.json();
+  assert.equal(j2.ai, false);
+  assert.ok(j2.datasets.length > 0);
+  globalThis.fetch = realFetch;
+  console.log("Gemini fallback tests passed");
+}
