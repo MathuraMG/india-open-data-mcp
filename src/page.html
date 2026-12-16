@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>India Open Data – ask a question</title>
+<meta name="description" content="Ask questions about Indian government open data (data.gov.in). Download as CSV, Excel or PDF, or get API code.">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --bg:#f7f8fa; --card:#fff; --accent:#0b6e4f; --accent-ink:#fff; --warn:#8a5a00; --warn-bg:#fff6e0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  form.ask { display:flex; gap:8px; }
+  form.ask input { flex:1; padding:12px 14px; font-size:1rem; border:1px solid var(--line); border-radius:10px; background:#fff; min-width:0; }
+  button, .btn { font:inherit; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  button:disabled { opacity:.6; cursor:wait; }
+  .examples { margin:10px 0 0; display:flex; flex-wrap:wrap; gap:6px; }
+  .examples button { font-size:.85rem; padding:5px 10px; border-radius:999px; color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
+  .answer { font-size:1.05rem; white-space:pre-wrap; }
+  .meta { color:var(--muted); font-size:.85rem; }
+  .badge { display:inline-block; font-size:.75rem; padding:2px 8px; border-radius:999px; background:#e7f4ee; color:var(--accent); margin-right:6px; }
+  .badge.no { background:var(--warn-bg); color:var(--warn); }
+  .ds h3 { margin:0 0 4px; font-size:1.02rem; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .row .btn, .row button { font-size:.9rem; padding:7px 12px; }
+  .tablewrap { overflow:auto; max-height:420px; border:1px solid var(--line); border-radius:8px; margin-top:10px; }
+  table { border-collapse:collapse; font-size:.85rem; width:max-content; min-width:100%; }
+  th, td { padding:6px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { position:sticky; top:0; background:#f0f2f4; }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin-top:10px; }
+  .tabs button { font-size:.85rem; padding:5px 10px; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  pre { background:#0f1419; color:#e6e6e6; padding:12px; border-radius:8px; overflow:auto; font-size:.8rem; margin:8px 0 0; }
+  .note { background:var(--warn-bg); color:var(--warn); padding:8px 12px; border-radius:8px; font-size:.9rem; margin-top:10px; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .filters label { font-size:.8rem; color:var(--muted); display:flex; flex-direction:column; }
+  .filters input { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.9rem; width:150px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid #ccc; border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  footer { margin-top:40px; color:var(--muted); font-size:.85rem; }
+  code { background:#eef0f2; padding:1px 5px; border-radius:4px; font-size:.85em; word-break:break-all; }
+  .hidden { display:none; }
+  @media (max-width: 560px) { form.ask { flex-direction:column; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>India Open Data</h1>
+  <p class="sub">Ask a question about Indian government data. Answers come live from <a href="https://www.data.gov.in" target="_blank" rel="noopener">data.gov.in</a>. Download what you find as CSV, Excel or PDF, or get code to use the API.</p>
+
+  <form class="ask" id="askForm">
+    <input id="q" name="q" placeholder="e.g. How much rain fell in Kerala districts in 2024?" autocomplete="off" required>
+    <button class="primary" id="askBtn" type="submit">Ask</button>
+  </form>
+  <div class="examples" id="examples">
+    <button type="button">Daily rainfall in Kerala districts 2024</button>
+    <button type="button">Wheat production by state</button>
+    <button type="button">Air quality index in Delhi</button>
+    <button type="button">Mandi prices of onion today</button>
+    <button type="button">Number of schools by district</button>
+  </div>
+
+  <div id="status"></div>
+  <div id="answerCard" class="card hidden"></div>
+  <div id="viewer" class="card hidden"></div>
+  <div id="results"></div>
+
+  <footer>
+    <p><b>Use it in Claude:</b> add <code>{{ORIGIN}}/mcp</code> as a custom connector (Settings → Connectors → Add custom connector).</p>
+    <p><b>Privacy:</b> nothing you type is stored. Questions are sent to Google Gemini to understand them, and data is fetched live from data.gov.in. Data belongs to its publishers under the Government Open Data License – India. AI answers can be wrong, so check the data.</p>
+  </footer>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const state = { datasets: [], current: null };
+
+function setStatus(html) { $("#status").innerHTML = html ? `<p class="meta">${html}</p>` : ""; }
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong (" + res.status + ")");
+  return data;
+}
+
+$("#examples").addEventListener("click", (e) => {
+  if (e.target.tagName === "BUTTON") { $("#q").value = e.target.textContent; $("#askForm").requestSubmit(); }
+});
+
+$("#askForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const question = $("#q").value.trim();
+  if (!question) return;
+  $("#askBtn").disabled = true;
+  $("#answerCard").classList.add("hidden");
+  $("#viewer").classList.add("hidden");
+  $("#results").innerHTML = "";
+  setStatus('<span class="spinner"></span>Searching data.gov.in and reading the data… (10–20 seconds)');
+  try {
+    const r = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+    setStatus("");
+    state.datasets = r.datasets || [];
+    if (r.answer) {
+      $("#answerCard").innerHTML = `<div class="meta">Answer${r.ai ? " (AI summary, check the data)" : ""}</div><p class="answer">${esc(r.answer)}</p>`;
+      $("#answerCard").classList.remove("hidden");
+    }
+    if (r.preview) showViewer(state.datasets.find((d) => d.id === r.preview.id) || { id: r.preview.id, title: r.preview.title, api_available: true }, r.preview);
+    renderResults();
+  } catch (err) {
+    setStatus("⚠️ " + esc(err.message));
+  } finally {
+    $("#askBtn").disabled = false;
+  }
+});
+
+function renderResults() {
+  if (!state.datasets.length) { $("#results").innerHTML = '<div class="card">No datasets found. Try other words.</div>'; return; }
+  $("#results").innerHTML = `<h2 style="font-size:1.1rem;margin:28px 0 0">Datasets found</h2>` + state.datasets.map((d, i) => `
+    <div class="card ds">
+      <h3>${esc(d.title)}</h3>
+      <div class="meta">${esc(d.publisher || "")}${d.updated ? " · updated " + esc(d.updated) : ""}${d.frequency ? " · " + esc(d.frequency) : ""}</div>
+      <div style="margin-top:6px">${d.api_available ? '<span class="badge">API available</span>' : '<span class="badge no">No API · download on data.gov.in</span>'}${d.sector ? `<span class="meta">${esc(d.sector)}</span>` : ""}</div>
+      <div class="row">
+        ${d.api_available ? `<button data-act="view" data-i="${i}">Preview &amp; download</button><button data-act="code" data-i="${i}">API code</button>` : ""}
+        ${d.page_url ? `<a class="btn" href="${esc(d.page_url)}" target="_blank" rel="noopener">${d.api_available ? "Open on data.gov.in" : "Download on data.gov.in ↗"}</a>` : ""}
+      </div>
+      ${d.api_available ? "" : '<div class="note">This dataset has no API. data.gov.in asks for a short form before downloading, so use the button above.</div>'}
+    </div>`).join("");
+}
+
+$("#results").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const d = state.datasets[+b.dataset.i];
+  showViewer(d, null, b.dataset.act === "code");
+  window.scrollTo({ top: $("#viewer").offsetTop - 10, behavior: "smooth" });
+});
+
+async function showViewer(d, preview, codeFirst) {
+  state.current = { d, filters: preview?.filters || {}, preview };
+  const v = $("#viewer");
+  v.classList.remove("hidden");
+  v.innerHTML = `<h3 style="margin:0">${esc(d.title)}</h3><p class="meta"><span class="spinner"></span>Loading…</p>`;
+  try {
+    if (!preview) preview = await api(`/api/records/${d.id}?limit=50`);
+    const info = preview.filterable_fields ? preview : await api(`/api/records/${d.id}?limit=1`);
+    state.current.fields = info.filterable_fields || [];
+    state.current.preview = preview;
+    renderViewer(codeFirst);
+  } catch (err) {
+    v.innerHTML = `<h3 style="margin:0">${esc(d.title)}</h3><div class="note">${esc(err.message)}</div>${d.page_url ? `<div class="row"><a class="btn" href="${esc(d.page_url)}" target="_blank" rel="noopener">Open on data.gov.in ↗</a></div>` : ""}`;
+  }
+}
+
+function renderViewer(codeFirst) {
+  const { d, preview, fields, filters } = state.current;
+  const cols = (preview.fields && preview.fields.length) ? preview.fields : Object.keys(preview.records[0] || {}).map((k) => ({ id: k, name: k }));
+  const rows = preview.records.slice(0, 50);
+  $("#viewer").innerHTML = `
+    <h3 style="margin:0">${esc(d.title)}</h3>
+    <div class="meta">${esc(d.publisher || preview.publisher || "")} · ${Number(preview.total_records).toLocaleString("en-IN")} rows${Object.keys(filters).length ? " matching your filters" : ""}</div>
+    ${fields.length ? `<form class="filters" id="filterForm">${fields.map((f) => `<label>${esc(f.name)}${f.required ? " *" : ""}<input name="${esc(f.id)}" value="${esc(filters[f.id] || "")}" placeholder="any"></label>`).join("")}<label>&nbsp;<button type="submit">Apply filters</button></label></form>` : ""}
+    <div class="row">
+      <button data-dl="csv">⬇ CSV</button><button data-dl="xlsx">⬇ Excel</button><button data-dl="pdf">⬇ PDF</button>
+      <button data-dl="code">&lt;/&gt; Use the API</button>
+      ${d.page_url ? `<a class="btn" href="${esc(d.page_url)}" target="_blank" rel="noopener">data.gov.in ↗</a>` : ""}
+    </div>
+    ${preview.using_sample_key ? '<div class="note">This site is using data.gov.in\'s demo key, so downloads are limited to a few rows.</div>' : ""}
+    <div id="codeBox" class="hidden"></div>
+    <div class="tablewrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c.name || c.id)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c.id])}</td>`).join("")}</tr>`).join("") || `<tr><td>No rows match.</td></tr>`}</tbody></table></div>
+    <p class="meta">Showing ${rows.length} of ${Number(preview.total_records).toLocaleString("en-IN")} rows. Downloads include up to 20,000 rows.</p>`;
+  const ff = $("#filterForm");
+  if (ff) ff.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = {};
+    for (const [k, val] of new FormData(ff)) if (val.trim()) f[k] = val.trim();
+    state.current.filters = f;
+    $("#viewer .tablewrap").innerHTML = '<p class="meta" style="padding:8px"><span class="spinner"></span>Loading…</p>';
+    try { state.current.preview = { ...(await api(`/api/records/${d.id}?limit=50${qs(f)}`)), filters: f }; renderViewer(); }
+    catch (err) { $("#viewer .tablewrap").innerHTML = `<div class="note">${esc(err.message)}</div>`; }
+  });
+  $("#viewer").querySelectorAll("button[data-dl]").forEach((b) => b.addEventListener("click", () => download(b.dataset.dl, b)));
+  if (codeFirst) download("code");
+}
+
+const qs = (f) => Object.entries(f || {}).map(([k, v]) => `&filters[${encodeURIComponent(k)}]=${encodeURIComponent(v)}`).join("");
+
+function loadScript(src) {
+  return new Promise((ok, fail) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => fail(new Error("Couldn't load " + src)); document.head.appendChild(s); });
+}
+
+async function download(kind, btn) {
+  const { d, filters } = state.current;
+  const name = (d.title || "data").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_").slice(0, 80);
+  if (kind === "code") return showCode();
+  if (kind === "csv") { location.href = `/api/records/${d.id}?all=1&format=csv&name=${encodeURIComponent(name)}${qs(filters)}`; return; }
+  const label = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Preparing…'; }
+  try {
+    const all = await api(`/api/records/${d.id}?all=1${qs(filters)}`);
+    const cols = all.fields.length ? all.fields : Object.keys(all.records[0] || {}).map((k) => ({ id: k, name: k }));
+    const rows = all.records.map((r) => cols.map((c) => r[c.id] ?? ""));
+    if (kind === "xlsx") {
+      if (!window.XLSX) await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+      const ws = XLSX.utils.aoa_to_sheet([cols.map((c) => c.name || c.id), ...rows]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Data");
+      const about = XLSX.utils.aoa_to_sheet([["Title", d.title], ["Publisher", d.publisher || ""], ["Source", d.page_url || ""], ["API", `https://api.data.gov.in/resource/${d.id}`], ["Filters", JSON.stringify(filters)], ["Downloaded", new Date().toISOString()], ["Licence", "Government Open Data License – India"]]);
+      XLSX.utils.book_append_sheet(wb, about, "About");
+      XLSX.writeFile(wb, name + ".xlsx");
+    } else if (kind === "pdf") {
+      if (!window.jspdf) await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js");
+      if (!window.jspdf?.jsPDF?.API?.autoTable) await loadScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js");
+      const doc = new jspdf.jsPDF({ orientation: cols.length > 6 ? "landscape" : "portrait", unit: "pt", format: "a4" });
+      const pdfRows = rows.slice(0, 3000);
+      doc.setFontSize(13); doc.text(String(d.title).slice(0, 110), 30, 32);
+      doc.setFontSize(8); doc.text(`Source: ${d.page_url || "data.gov.in"} · ${all.total_records} rows${pdfRows.length < all.total_records ? ` (first ${pdfRows.length} shown)` : ""} · downloaded ${new Date().toISOString().slice(0, 10)}`, 30, 46);
+      doc.autoTable({ head: [cols.map((c) => c.name || c.id)], body: pdfRows.map((r) => r.map(String)), startY: 56, styles: { fontSize: 7, cellPadding: 2 }, headStyles: { fillColor: [11, 110, 79] }, margin: { left: 30, right: 30 } });
+      doc.save(name + ".pdf");
+    }
+    if (all.truncated) alert(`This dataset has ${all.total_records.toLocaleString("en-IN")} rows; the download has the first ${all.count.toLocaleString("en-IN")}. Add filters or use the API for the rest.`);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+
+async function showCode() {
+  const box = $("#codeBox");
+  if (!box.classList.contains("hidden")) { box.classList.add("hidden"); return; }
+  const { d, filters } = state.current;
+  const c = await api(`/api/code/${d.id}?x=1${qs(filters)}`);
+  const tabs = [["python", "Python"], ["pandas", "pandas"], ["javascript", "JavaScript"], ["curl", "curl"], ["r", "R"], ["excel_power_query", "Excel"]];
+  box.innerHTML = `<p class="meta" style="margin-top:12px">${esc(c.get_a_key)}</p><div class="tabs">${tabs.map(([k, l], i) => `<button data-k="${k}" class="${i ? "" : "on"}">${l}</button>`).join("")}<button data-copy>Copy</button></div><pre id="codePre">${esc(c.python)}</pre>`;
+  box.classList.remove("hidden");
+  let cur = "python";
+  box.querySelectorAll("button[data-k]").forEach((b) => b.addEventListener("click", () => {
+    cur = b.dataset.k; box.querySelectorAll("button[data-k]").forEach((x) => x.classList.toggle("on", x === b)); $("#codePre").textContent = c[cur];
+  }));
+  box.querySelector("button[data-copy]").addEventListener("click", (e) => { navigator.clipboard.writeText(c[cur]); e.target.textContent = "Copied ✓"; setTimeout(() => (e.target.textContent = "Copy"), 1500); });
+}
+</script>
+</body>
+</html>
