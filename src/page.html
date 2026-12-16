@@ -83,8 +83,13 @@ const state = { datasets: [], current: null };
 function setStatus(html) { $("#status").innerHTML = html ? `<p class="meta">${html}</p>` : ""; }
 async function api(path, opts) {
   const res = await fetch(path, opts);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Something went wrong (" + res.status + ")");
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (data && data.error) throw new Error(data.error);
+    if ([502, 503, 504].includes(res.status)) throw new Error("The site is waking up or updating. Please try again in a minute.");
+    throw new Error("Something went wrong (" + res.status + "). Please try again.");
+  }
+  if (!data) throw new Error("The site sent an unexpected reply. Please try again.");
   return data;
 }
 
